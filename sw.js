@@ -8,14 +8,19 @@ self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES).catch(() => c.add('./'))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))
+    .then(() => caches.open(CACHE)).then(c => c.keys().then(rs => Promise.all(rs.filter(r => r.url.includes('?')).map(r => c.delete(r))))) // (les copies en trop d'avant le 24 déc.)
+    .then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
   const r = e.request;
   if (r.method !== 'GET' || new URL(r.url).origin !== location.origin) return;
   e.respondWith(fetch(r).then(res => {
-    if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(r, copy)); }
+    // (24 déc. : la copie est rangée sous l'adresse sans « ?… » ni « #… », sinon chaque lien garde 1 Mo de plus)
+    if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(r.url.split(/[?#]/)[0], copy)); }
+    // (le site répond, mais par une erreur : la copie gardée vaut mieux qu'une page d'erreur)
+    if (res && res.status >= 400 && r.mode === 'navigate') return caches.match('./').then(m => m || res);
     return res;
-  }).catch(() => caches.match(r, { ignoreSearch: true }).then(m => m || (r.mode === 'navigate' ? caches.match('./') : undefined))
+  }).catch(() => caches.match(r.url.split(/[?#]/)[0]).then(m => m || (r.mode === 'navigate' ? caches.match('./') : undefined))
     .then(m => m || new Response('', { status: 504 }))));
 });
