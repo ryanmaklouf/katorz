@@ -1,6 +1,6 @@
 const CACHE = 'katorz-1';
 const FILES = ['./', 'manifest.json', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
-const PATIENCE = 3000;
+const PATIENCE = 1200;
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES).catch(() => c.add('./'))).then(() => self.skipWaiting()));
 });
